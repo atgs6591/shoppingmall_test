@@ -1,12 +1,20 @@
 from __future__ import annotations
 
+from pathlib import Path
 from fastapi import FastAPI, Query
+from fastapi.responses import FileResponse
 
 from app.schemas import SearchRequest
 from app.services.search_service import SearchService
 
 app = FastAPI(title="fashion-finder", version="0.1.0")
 service = SearchService()
+FRONTEND_INDEX = Path(__file__).resolve().parents[2] / "frontend" / "index.html"
+
+
+@app.get("/")
+async def index():
+    return FileResponse(FRONTEND_INDEX)
 
 
 @app.get("/health")

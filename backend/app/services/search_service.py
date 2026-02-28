@@ -2,9 +2,10 @@ from __future__ import annotations
 
 from collections import OrderedDict
 from uuid import uuid4
-from datetime import datetime, UTC
+from datetime import datetime, timezone
 
 from app.adapters.mock_adapter import MockAdapter
+from app.adapters.musinsa_adapter import MusinsaAdapter
 from app.schemas import SearchRequest, SearchResponse, SiteResult
 
 
@@ -15,7 +16,7 @@ def _normalize_keywords(query: str) -> list[str]:
 class SearchService:
     def __init__(self) -> None:
         self._adapter_factory = {
-            "musinsa": lambda: MockAdapter("musinsa"),
+            "musinsa": lambda: MusinsaAdapter(),
             "29cm": lambda: MockAdapter("29cm"),
             "wconcept": lambda: MockAdapter("wconcept"),
             "zigzag": lambda: MockAdapter("zigzag"),
@@ -53,5 +54,5 @@ class SearchService:
             normalized_query=normalized,
             results=site_results,
             pagination=pagination,
-            generated_at=datetime.now(UTC),
+            generated_at=datetime.now(timezone.utc),
         )
