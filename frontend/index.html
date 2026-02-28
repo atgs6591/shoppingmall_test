@@ -12,7 +12,7 @@
     .query-field { flex: 1 1 360px; min-width: 280px; max-width: 520px; }
     .price-field { width: 120px; }
     .label { font-size: 12px; color: #6b7280; font-weight: 600; }
-    input { padding: 10px; border: 1px solid #d1d5db; border-radius: 8px; width: 100%; box-sizing: border-box; }
+    input, select { padding: 10px; border: 1px solid #d1d5db; border-radius: 8px; width: 100%; box-sizing: border-box; background: white; }
     #q { width: 100%; }
     .price-input { width: 100%; }
     button { padding: 10px 14px; border: 0; border-radius: 8px; background: #111827; color: white; cursor: pointer; }
@@ -24,6 +24,7 @@
       }
       .brand,
       .query-field,
+      #sortField,
       #searchBtn {
         grid-column: 1 / -1;
       }
@@ -74,6 +75,14 @@
       <div class="label">최대 가격(원)</div>
       <input id="maxPrice" class="price-input" type="number" min="0" step="1000" placeholder="최대금액" value="100000" />
     </div>
+    <div class="field" id="sortField">
+      <div class="label">정렬 기준</div>
+      <select id="sortBy">
+        <option value="popular" selected>기본(인기)</option>
+        <option value="rating_desc">평점순</option>
+        <option value="review_count_desc">리뷰 많은순</option>
+      </select>
+    </div>
     <button id="searchBtn" onclick="runSearch()">검색</button>
   </header>
   <div class="wrap">
@@ -101,7 +110,8 @@
       items: [],
       nextMap: {},
       generatedAt: null,
-      autoRefreshStarted: false
+      autoRefreshStarted: false,
+      sortBy: 'popular'
     };
 
     function money(v){ return typeof v === 'number' ? v.toLocaleString('ko-KR') + '원' : '-'; }
@@ -151,6 +161,12 @@
 
     const DEFAULT_COLORS = ['beige','ivory','gray','navy','red','yellow','pink','black'];
 
+    function sortLabel(v){
+      if (v === 'rating_desc') return '평점순';
+      if (v === 'review_count_desc') return '리뷰 많은순';
+      return '기본(인기)';
+    }
+
     function startAutoRefresh(){
       if (state.autoRefreshStarted) return;
       state.autoRefreshStarted = true;
@@ -172,12 +188,13 @@
     async function runSearch(){
       state.query = document.getElementById('q').value.trim() || '여성 봄 니트';
       state.filters = buildFilters();
+      state.sortBy = document.getElementById('sortBy').value || 'popular';
       metaMain.textContent = '검색 중...';
 
       const body = {
         query: state.query,
         sites: ACTIVE_SITES,
-        sort: 'popular',
+        sort: state.sortBy,
         limit_per_site: 50,
         include_reviews: true,
         filters: state.filters
@@ -200,7 +217,7 @@
       const siteCounts = (data.results || []).map(r => `${r.site} ${r.items.length}개`).join(', ');
       const generatedKST = formatKST(state.generatedAt);
       metaMain.textContent = `결과 ${state.items.length}개 · 생성시각(KST) ${generatedKST}`;
-      metaSub.textContent = `업데이트 주기: 자동 1시간 + 수동 (업데이트 버튼) · 사이트별: ${siteCounts}`;
+      metaSub.textContent = `정렬: ${sortLabel(state.sortBy)} · 업데이트 주기: 자동 1시간 + 수동 (업데이트 버튼) · 사이트별: ${siteCounts}`;
       render(state.items);
       updateMoreButton();
     }
@@ -216,6 +233,7 @@
             query: state.query,
             cursor: String(state.nextMap[site]),
             limit_per_site: 50,
+            sort: state.sortBy,
             filters: state.filters
           })
         });
@@ -247,7 +265,7 @@
       render(state.items);
       const generatedKST = formatKST(state.generatedAt);
       metaMain.textContent = `결과 ${state.items.length}개 · 생성시각(KST) ${generatedKST}`;
-      metaSub.textContent = `업데이트 주기: 자동 1시간 + 수동 (업데이트 버튼) · 더보기: ${stats.join(', ')}`;
+      metaSub.textContent = `정렬: ${sortLabel(state.sortBy)} · 업데이트 주기: 자동 1시간 + 수동 (업데이트 버튼) · 더보기: ${stats.join(', ')}`;
       updateMoreButton();
     }
 

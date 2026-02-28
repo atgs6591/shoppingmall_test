@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections import OrderedDict
 from uuid import uuid4
 from datetime import datetime, timezone
+import inspect
 
 from app.adapters.mock_adapter import MockAdapter
 from app.adapters.musinsa_adapter import MusinsaAdapter
@@ -44,12 +45,15 @@ class SearchService:
 
         for site in req.sites:
             adapter = self._adapter_factory[site]()
-            page = await adapter.search(
-                query=req.query,
-                filters=req.filters.model_dump(),
-                page_cursor=None,
-                limit=req.limit_per_site,
-            )
+            search_kwargs = {
+                "query": req.query,
+                "filters": req.filters.model_dump(),
+                "page_cursor": None,
+                "limit": req.limit_per_site,
+            }
+            if "sort" in inspect.signature(adapter.search).parameters:
+                search_kwargs["sort"] = req.sort
+            page = await adapter.search(**search_kwargs)
 
             # URL dedupe within each site
             dedup = OrderedDict()
@@ -73,12 +77,15 @@ class SearchService:
             return MoreResponse(site=req.site, items=[], next_cursor=None)
 
         adapter = self._adapter_factory[req.site]()
-        page = await adapter.search(
-            query=req.query,
-            filters=req.filters.model_dump(),
-            page_cursor=req.cursor,
-            limit=req.limit_per_site,
-        )
+        search_kwargs = {
+            "query": req.query,
+            "filters": req.filters.model_dump(),
+            "page_cursor": req.cursor,
+            "limit": req.limit_per_site,
+        }
+        if "sort" in inspect.signature(adapter.search).parameters:
+            search_kwargs["sort"] = req.sort
+        page = await adapter.search(**search_kwargs)
 
         dedup = OrderedDict()
         for item in page.get("items", []):

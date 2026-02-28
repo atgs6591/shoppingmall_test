@@ -66,6 +66,7 @@ class MoreRequest(BaseModel):
     query: str
     cursor: str
     limit_per_site: int = 50
+    sort: str = "popular"
     filters: SearchFilters = Field(default_factory=SearchFilters)
 
 

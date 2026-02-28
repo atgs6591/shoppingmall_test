@@ -51,13 +51,20 @@ class MusinsaAdapter(SiteAdapter):
         filters: dict[str, Any],
         page_cursor: str | None,
         limit: int,
+        sort: str = "popular",
     ) -> dict[str, Any]:
         page = int(page_cursor or "1")
         encoded = quote(query)
         size = max(1, min(limit, 60))
+        sort_map = {
+            "popular": "POPULAR",
+            "rating_desc": "REVIEW",
+            "review_count_desc": "REVIEW",
+        }
+        sort_code = sort_map.get(sort, "POPULAR")
         url = (
             "https://api.musinsa.com/api2/dp/v2/plp/goods"
-            f"?gf=A&keyword={encoded}&sortCode=POPULAR&isUsed=false&page={page}&size={size}"
+            f"?gf=A&keyword={encoded}&sortCode={sort_code}&isUsed=false&page={page}&size={size}"
             "&testGroup=&seen=0&seenAds=&caller=SEARCH"
         )
         payload = self._get_json(url)

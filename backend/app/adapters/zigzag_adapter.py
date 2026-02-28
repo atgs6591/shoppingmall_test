@@ -27,7 +27,7 @@ class ZigzagAdapter(SiteAdapter):
         with urlopen(req, timeout=20) as resp:
             return json.loads(resp.read().decode("utf-8", "ignore"))
 
-    async def search(self, query: str, filters: dict[str, Any], page_cursor: str | None, limit: int) -> dict[str, Any]:
+    async def search(self, query: str, filters: dict[str, Any], page_cursor: str | None, limit: int, sort: str = "popular") -> dict[str, Any]:
         size = max(1, min(limit, 100))
         variables = {
             "input": {
