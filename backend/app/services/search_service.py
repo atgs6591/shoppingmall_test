@@ -1,0 +1,57 @@
+from __future__ import annotations
+
+from collections import OrderedDict
+from uuid import uuid4
+from datetime import datetime, UTC
+
+from app.adapters.mock_adapter import MockAdapter
+from app.schemas import SearchRequest, SearchResponse, SiteResult
+
+
+def _normalize_keywords(query: str) -> list[str]:
+    return [w.strip() for w in query.replace(",", " ").split() if w.strip()]
+
+
+class SearchService:
+    def __init__(self) -> None:
+        self._adapter_factory = {
+            "musinsa": lambda: MockAdapter("musinsa"),
+            "29cm": lambda: MockAdapter("29cm"),
+            "wconcept": lambda: MockAdapter("wconcept"),
+            "zigzag": lambda: MockAdapter("zigzag"),
+        }
+
+    async def search(self, req: SearchRequest) -> SearchResponse:
+        normalized = {
+            "keywords": _normalize_keywords(req.query),
+            "inferred_filters": req.filters.model_dump(),
+        }
+
+        site_results: list[SiteResult] = []
+        pagination: dict[str, dict[str, str | None]] = {}
+
+        for site in req.sites:
+            adapter = self._adapter_factory[site]()
+            page = await adapter.search(
+                query=req.query,
+                filters=req.filters.model_dump(),
+                page_cursor=None,
+                limit=req.limit_per_site,
+            )
+
+            # URL dedupe within each site
+            dedup = OrderedDict()
+            for item in page["items"]:
+                dedup[item.product_url] = item
+
+            items = list(dedup.values())
+            site_results.append(SiteResult(site=site, items=items))
+            pagination[site] = {"next": page.get("next_cursor")}
+
+        return SearchResponse(
+            request_id=str(uuid4()),
+            normalized_query=normalized,
+            results=site_results,
+            pagination=pagination,
+            generated_at=datetime.now(UTC),
+        )
