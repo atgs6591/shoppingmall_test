@@ -10,10 +10,11 @@
     .brand { font-size: 18px; font-weight: 800; margin-right: 8px; }
     .field { display: flex; flex-direction: column; gap: 4px; }
     .query-field { flex: 1 1 360px; min-width: 280px; max-width: 520px; }
+    .price-field { width: 120px; }
     .label { font-size: 12px; color: #6b7280; font-weight: 600; }
-    input { padding: 10px; border: 1px solid #d1d5db; border-radius: 8px; }
+    input { padding: 10px; border: 1px solid #d1d5db; border-radius: 8px; width: 100%; box-sizing: border-box; }
     #q { width: 100%; }
-    .price-input { width: 120px; }
+    .price-input { width: 100%; }
     button { padding: 10px 14px; border: 0; border-radius: 8px; background: #111827; color: white; cursor: pointer; }
     @media (max-width: 900px) {
       header {
@@ -29,8 +30,13 @@
       .brand { margin-bottom: 4px; }
       .query-field { min-width: 0; max-width: 100%; }
       .field { min-width: 0; }
+      #minPriceField { grid-column: 1 / 2; width: 100%; }
+      #maxPriceField { grid-column: 2 / 3; width: 100%; }
       .price-input,
       #searchBtn { width: 100%; }
+      .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+      .card img { aspect-ratio: 1 / 1; height: auto; }
+      .title { font-size: 13px; min-height: 34px; }
     }
     .wrap { padding: 16px; }
     .meta { margin-bottom: 12px; color: #4b5563; font-size: 14px; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
@@ -55,11 +61,11 @@
       <div class="label">검색어 (성별/색/종류 형태로 입력 · 예: 여자/빨간색/니트)</div>
       <input id="q" value="여성 봄 니트" placeholder="예: 여자/빨간색/니트" />
     </div>
-    <div class="field">
+    <div class="field price-field" id="minPriceField">
       <div class="label">최소 가격(원)</div>
       <input id="minPrice" class="price-input" type="number" min="0" step="1000" placeholder="최소금액" value="30000" />
     </div>
-    <div class="field">
+    <div class="field price-field" id="maxPriceField">
       <div class="label">최대 가격(원)</div>
       <input id="maxPrice" class="price-input" type="number" min="0" step="1000" placeholder="최대금액" value="100000" />
     </div>
@@ -68,7 +74,7 @@
   <div class="wrap">
     <div class="meta" id="meta">
       <div class="meta-main" id="metaMain">대기 중</div>
-      <div class="meta-sub" id="metaSub">업데이트 주기: 수동 (업데이트 클릭 시 최신 데이터 재조회)</div>
+      <div class="meta-sub" id="metaSub">업데이트 주기: 자동 1시간 + 수동 (업데이트 버튼)</div>
       <button class="refresh-btn" onclick="runSearch()">업데이트</button>
     </div>
     <div class="grid" id="grid"></div>
@@ -82,13 +88,15 @@
     const metaSub = document.getElementById('metaSub');
     const moreBtn = document.getElementById('moreBtn');
     const ACTIVE_SITES = ['musinsa', '29cm', 'zigzag'];
+    const AUTO_REFRESH_MS = 60 * 60 * 1000;
 
     const state = {
       query: '여성 봄 니트',
       filters: {},
       items: [],
       nextMap: {},
-      generatedAt: null
+      generatedAt: null,
+      autoRefreshStarted: false
     };
 
     function money(v){ return typeof v === 'number' ? v.toLocaleString('ko-KR') + '원' : '-'; }
@@ -138,6 +146,12 @@
 
     const DEFAULT_COLORS = ['beige','ivory','gray','navy','red','yellow','pink','black'];
 
+    function startAutoRefresh(){
+      if (state.autoRefreshStarted) return;
+      state.autoRefreshStarted = true;
+      setInterval(() => runSearch(), AUTO_REFRESH_MS);
+    }
+
     function buildFilters(){
       const minPriceVal = Number(document.getElementById('minPrice').value || 0);
       const maxPriceVal = Number(document.getElementById('maxPrice').value || 0);
@@ -181,7 +195,7 @@
       const siteCounts = (data.results || []).map(r => `${r.site} ${r.items.length}개`).join(', ');
       const generatedKST = formatKST(state.generatedAt);
       metaMain.textContent = `결과 ${state.items.length}개 · 생성시각(KST) ${generatedKST}`;
-      metaSub.textContent = `업데이트 주기: 수동 (업데이트 버튼 클릭 시 재조회) · 사이트별: ${siteCounts}`;
+      metaSub.textContent = `업데이트 주기: 자동 1시간 + 수동 (업데이트 버튼) · 사이트별: ${siteCounts}`;
       render(state.items);
       updateMoreButton();
     }
@@ -228,11 +242,12 @@
       render(state.items);
       const generatedKST = formatKST(state.generatedAt);
       metaMain.textContent = `결과 ${state.items.length}개 · 생성시각(KST) ${generatedKST}`;
-      metaSub.textContent = `업데이트 주기: 수동 (업데이트 버튼 클릭 시 재조회) · 더보기: ${stats.join(', ')}`;
+      metaSub.textContent = `업데이트 주기: 자동 1시간 + 수동 (업데이트 버튼) · 더보기: ${stats.join(', ')}`;
       updateMoreButton();
     }
 
     runSearch();
+    startAutoRefresh();
   </script>
 </body>
 </html>
