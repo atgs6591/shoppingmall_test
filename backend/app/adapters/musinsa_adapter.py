@@ -130,8 +130,9 @@ class MusinsaAdapter(SiteAdapter):
 
             items.append(item)
 
-        next_page = payload.get("data", {}).get("pagination", {}).get("nextPage")
-        next_cursor = str(next_page) if next_page else None
+        page_info = payload.get("data", {}).get("pagination", {})
+        has_next = bool(page_info.get("hasNext"))
+        next_cursor = str(page + 1) if has_next else None
         return {"items": items, "next_cursor": next_cursor}
 
     async def fetch_product_detail(self, product_url: str) -> dict[str, Any]:

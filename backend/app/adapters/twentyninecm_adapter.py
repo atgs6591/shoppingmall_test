@@ -11,6 +11,7 @@ from app.schemas import ProductItem
 
 class TwentyNineCmAdapter(SiteAdapter):
     site = "29cm"
+    _sort_cycle = ["RECOMMENDED", "NEWEST", "MOST_REVIEWED", "LOWEST_PRICE", "HIGHEST_PRICE"]
 
     def _post_json(self, url: str, payload: dict[str, Any]) -> dict[str, Any]:
         req = Request(
@@ -29,13 +30,30 @@ class TwentyNineCmAdapter(SiteAdapter):
             return json.loads(resp.read().decode("utf-8", "ignore"))
 
     async def search(self, query: str, filters: dict[str, Any], page_cursor: str | None, limit: int) -> dict[str, Any]:
-        page = int(page_cursor or "1")
         size = max(1, min(limit, 100))
+
+        sort_index = 0
+        page = 1
+        if page_cursor:
+            if page_cursor.startswith("fallback:"):
+                # fallback:<SORT>:<PAGE>
+                try:
+                    _, sort_name, page_str = page_cursor.split(":", 2)
+                    if sort_name in self._sort_cycle:
+                        sort_index = self._sort_cycle.index(sort_name)
+                    page = int(page_str)
+                except Exception:
+                    sort_index = 0
+                    page = 1
+            else:
+                page = int(page_cursor)
+
+        sort_type = self._sort_cycle[sort_index]
         body = {
             "keyword": query,
             "pageRequest": {"page": page, "size": size},
             "pageType": "SRP",
-            "sortType": "RECOMMENDED",
+            "sortType": sort_type,
         }
         try:
             payload = self._post_json(
@@ -87,7 +105,18 @@ class TwentyNineCmAdapter(SiteAdapter):
             )
 
         page_info = payload.get("data", {}).get("pagination", {})
-        next_cursor = str(page + 1) if page_info.get("hasNext") else None
+        has_next = bool(page_info.get("hasNext"))
+
+        if has_next:
+            next_cursor = f"fallback:{sort_type}:{page + 1}" if sort_index > 0 else str(page + 1)
+        else:
+            # 같은 키워드에서 정렬을 바꿔 추가 풀을 확보
+            if sort_index + 1 < len(self._sort_cycle):
+                next_sort = self._sort_cycle[sort_index + 1]
+                next_cursor = f"fallback:{next_sort}:1"
+            else:
+                next_cursor = None
+
         return {"items": items, "next_cursor": next_cursor}
 
     async def fetch_product_detail(self, product_url: str) -> dict[str, Any]:
