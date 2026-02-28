@@ -6,6 +6,9 @@ from datetime import datetime, timezone
 
 from app.adapters.mock_adapter import MockAdapter
 from app.adapters.musinsa_adapter import MusinsaAdapter
+from app.adapters.twentyninecm_adapter import TwentyNineCmAdapter
+from app.adapters.wconcept_adapter import WConceptAdapter
+from app.adapters.zigzag_adapter import ZigzagAdapter
 from app.schemas import SearchRequest, SearchResponse, SiteResult
 
 
@@ -17,9 +20,9 @@ class SearchService:
     def __init__(self) -> None:
         self._adapter_factory = {
             "musinsa": lambda: MusinsaAdapter(),
-            "29cm": lambda: MockAdapter("29cm"),
-            "wconcept": lambda: MockAdapter("wconcept"),
-            "zigzag": lambda: MockAdapter("zigzag"),
+            "29cm": lambda: TwentyNineCmAdapter(),
+            "wconcept": lambda: WConceptAdapter(),
+            "zigzag": lambda: ZigzagAdapter(),
         }
 
     async def search(self, req: SearchRequest) -> SearchResponse:
