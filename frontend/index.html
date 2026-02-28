@@ -3,10 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Fashion Finder MVP</title>
+  <title>뿌옷장</title>
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; margin: 0; background: #f7f7f9; color: #111; }
-    header { position: sticky; top: 0; background: white; padding: 12px 16px; border-bottom: 1px solid #e5e7eb; display: flex; flex-wrap: wrap; gap: 8px; z-index: 10; }
+    header { position: sticky; top: 0; background: white; padding: 12px 16px; border-bottom: 1px solid #e5e7eb; display: flex; flex-wrap: wrap; gap: 8px; z-index: 10; align-items: center; }
+    .brand { font-size: 18px; font-weight: 800; margin-right: 8px; }
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .query-field { flex: 1 1 460px; min-width: 300px; }
+    .label { font-size: 12px; color: #6b7280; font-weight: 600; }
     input { padding: 10px; border: 1px solid #d1d5db; border-radius: 8px; }
     #q { flex: 1 1 460px; min-width: 300px; }
     .price-input { width: 120px; }
@@ -26,9 +30,19 @@
 </head>
 <body>
   <header>
-    <input id="q" value="여성 봄 니트" />
-    <input id="minPrice" class="price-input" type="number" min="0" step="1000" placeholder="최소금액" value="30000" />
-    <input id="maxPrice" class="price-input" type="number" min="0" step="1000" placeholder="최대금액" value="100000" />
+    <div class="brand">뿌옷장</div>
+    <div class="field query-field">
+      <div class="label">검색어 (성별/색/종류 형태로 입력 · 예: 여자/빨간색/니트)</div>
+      <input id="q" value="여성 봄 니트" placeholder="예: 여자/빨간색/니트" />
+    </div>
+    <div class="field">
+      <div class="label">최소 가격(원)</div>
+      <input id="minPrice" class="price-input" type="number" min="0" step="1000" placeholder="최소금액" value="30000" />
+    </div>
+    <div class="field">
+      <div class="label">최대 가격(원)</div>
+      <input id="maxPrice" class="price-input" type="number" min="0" step="1000" placeholder="최대금액" value="100000" />
+    </div>
     <button onclick="runSearch()">검색</button>
   </header>
   <div class="wrap">
