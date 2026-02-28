@@ -63,10 +63,25 @@ class MusinsaAdapter(SiteAdapter):
         payload = self._get_json(url)
         goods = payload.get("data", {}).get("list", [])
 
+        min_price: int | None = None
+        max_price: int | None = None
+        price_range = filters.get("price_range") if isinstance(filters, dict) else None
+        if isinstance(price_range, list) and len(price_range) == 2:
+            if isinstance(price_range[0], int):
+                min_price = price_range[0]
+            if isinstance(price_range[1], int):
+                max_price = price_range[1]
+
         items: list[ProductItem] = []
         for g in goods:
             product_url = g.get("goodsLinkUrl") or f"https://www.musinsa.com/products/{g.get('goodsNo')}"
             thumb = g.get("thumbnail")
+            price_value = g.get("price") if isinstance(g.get("price"), int) else None
+            if min_price is not None and isinstance(price_value, int) and price_value < min_price:
+                continue
+            if max_price is not None and isinstance(price_value, int) and price_value > max_price:
+                continue
+
             review_count = g.get("reviewCount")
             review_score = g.get("reviewScore")
             rating = round((float(review_score) / 20.0), 1) if isinstance(review_score, (int, float)) else None
@@ -74,7 +89,7 @@ class MusinsaAdapter(SiteAdapter):
             item = ProductItem(
                 title=g.get("goodsName") or f"상품 {g.get('goodsNo')}",
                 brand=g.get("brandName"),
-                price=g.get("price"),
+                price=price_value,
                 product_url=product_url,
                 source_url=f"https://www.musinsa.com/search/goods?keyword={encoded}&gf=A",
                 images=[thumb] if thumb else [],
