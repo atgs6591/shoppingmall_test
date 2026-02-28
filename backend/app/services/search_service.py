@@ -9,6 +9,10 @@ from app.adapters.musinsa_adapter import MusinsaAdapter
 from app.adapters.twentyninecm_adapter import TwentyNineCmAdapter
 from app.adapters.wconcept_adapter import WConceptAdapter
 from app.adapters.zigzag_adapter import ZigzagAdapter
+from app.adapters.brandi_adapter import BrandiAdapter
+from app.adapters.hiver_adapter import HiverAdapter
+from app.adapters.ably_adapter import AblyAdapter
+from app.adapters.ssf_adapter import SsfAdapter
 from app.schemas import SearchRequest, SearchResponse, SiteResult
 
 
@@ -23,6 +27,10 @@ class SearchService:
             "29cm": lambda: TwentyNineCmAdapter(),
             "wconcept": lambda: WConceptAdapter(),
             "zigzag": lambda: ZigzagAdapter(),
+            "brandi": lambda: BrandiAdapter(),
+            "hiver": lambda: HiverAdapter(),
+            "ably": lambda: AblyAdapter(),
+            "ssf": lambda: SsfAdapter(),
         }
 
     async def search(self, req: SearchRequest) -> SearchResponse:

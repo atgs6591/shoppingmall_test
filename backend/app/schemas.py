@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Any, Literal
 from pydantic import BaseModel, Field
 
-SiteName = Literal["musinsa", "29cm", "wconcept", "zigzag"]
+SiteName = Literal["musinsa", "29cm", "wconcept", "zigzag", "brandi", "hiver", "ably", "ssf"]
 
 
 class SearchFilters(BaseModel):
