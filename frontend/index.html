@@ -14,17 +14,29 @@
     input { padding: 10px; border: 1px solid #d1d5db; border-radius: 8px; }
     #q { width: 100%; }
     .price-input { width: 120px; }
-    @media (max-width: 900px) {
-      header { align-items: stretch; }
-      .brand { width: 100%; margin-bottom: 4px; }
-      .query-field { flex: 1 1 100%; min-width: 100%; max-width: 100%; }
-      .field { flex: 1 1 calc(50% - 8px); min-width: 140px; }
-      .price-input { width: 100%; }
-      button { width: 100%; }
-    }
     button { padding: 10px 14px; border: 0; border-radius: 8px; background: #111827; color: white; cursor: pointer; }
+    @media (max-width: 900px) {
+      header {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        align-items: stretch;
+      }
+      .brand,
+      .query-field,
+      #searchBtn {
+        grid-column: 1 / -1;
+      }
+      .brand { margin-bottom: 4px; }
+      .query-field { min-width: 0; max-width: 100%; }
+      .field { min-width: 0; }
+      .price-input,
+      #searchBtn { width: 100%; }
+    }
     .wrap { padding: 16px; }
-    .meta { margin-bottom: 12px; color: #4b5563; font-size: 14px; }
+    .meta { margin-bottom: 12px; color: #4b5563; font-size: 14px; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+    .meta-main { flex: 1 1 360px; }
+    .meta-sub { font-size: 12px; color: #6b7280; }
+    .refresh-btn { background: #1f2937; }
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
     .card { background: white; border: 1px solid #e5e7eb; border-radius: 10px; overflow: hidden; }
     .card img { width: 100%; height: 280px; object-fit: cover; background: #f3f4f6; }
@@ -51,10 +63,14 @@
       <div class="label">최대 가격(원)</div>
       <input id="maxPrice" class="price-input" type="number" min="0" step="1000" placeholder="최대금액" value="100000" />
     </div>
-    <button onclick="runSearch()">검색</button>
+    <button id="searchBtn" onclick="runSearch()">검색</button>
   </header>
   <div class="wrap">
-    <div class="meta" id="meta">대기 중</div>
+    <div class="meta" id="meta">
+      <div class="meta-main" id="metaMain">대기 중</div>
+      <div class="meta-sub" id="metaSub">업데이트 주기: 수동 (업데이트 클릭 시 최신 데이터 재조회)</div>
+      <button class="refresh-btn" onclick="runSearch()">업데이트</button>
+    </div>
     <div class="grid" id="grid"></div>
     <div style="margin-top:16px; text-align:center;">
       <button id="moreBtn" onclick="loadMore()">더보기</button>
@@ -62,7 +78,8 @@
   </div>
   <script>
     const grid = document.getElementById('grid');
-    const meta = document.getElementById('meta');
+    const metaMain = document.getElementById('metaMain');
+    const metaSub = document.getElementById('metaSub');
     const moreBtn = document.getElementById('moreBtn');
     const ACTIVE_SITES = ['musinsa', '29cm', 'zigzag'];
 
@@ -70,10 +87,27 @@
       query: '여성 봄 니트',
       filters: {},
       items: [],
-      nextMap: {}
+      nextMap: {},
+      generatedAt: null
     };
 
     function money(v){ return typeof v === 'number' ? v.toLocaleString('ko-KR') + '원' : '-'; }
+
+    function formatKST(isoString){
+      if (!isoString) return '-';
+      const dt = new Date(isoString);
+      if (Number.isNaN(dt.getTime())) return '-';
+      return new Intl.DateTimeFormat('ko-KR', {
+        timeZone: 'Asia/Seoul',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false,
+      }).format(dt);
+    }
 
     function render(items){
       grid.innerHTML = '';
@@ -119,7 +153,7 @@
     async function runSearch(){
       state.query = document.getElementById('q').value.trim() || '여성 봄 니트';
       state.filters = buildFilters();
-      meta.textContent = '검색 중...';
+      metaMain.textContent = '검색 중...';
 
       const body = {
         query: state.query,
@@ -143,8 +177,11 @@
         state.nextMap[s] = data.pagination?.[s]?.next || null;
       }
 
+      state.generatedAt = data.generated_at || null;
       const siteCounts = (data.results || []).map(r => `${r.site} ${r.items.length}개`).join(', ');
-      meta.textContent = `결과 ${state.items.length}개 · 생성시각 ${data.generated_at} · ${siteCounts}`;
+      const generatedKST = formatKST(state.generatedAt);
+      metaMain.textContent = `결과 ${state.items.length}개 · 생성시각(KST) ${generatedKST}`;
+      metaSub.textContent = `업데이트 주기: 수동 (업데이트 버튼 클릭 시 재조회) · 사이트별: ${siteCounts}`;
       render(state.items);
       updateMoreButton();
     }
@@ -189,7 +226,9 @@
       }
 
       render(state.items);
-      meta.textContent = `결과 ${state.items.length}개 · 더보기: ${stats.join(', ')}`;
+      const generatedKST = formatKST(state.generatedAt);
+      metaMain.textContent = `결과 ${state.items.length}개 · 생성시각(KST) ${generatedKST}`;
+      metaSub.textContent = `업데이트 주기: 수동 (업데이트 버튼 클릭 시 재조회) · 더보기: ${stats.join(', ')}`;
       updateMoreButton();
     }
 
