@@ -19,8 +19,8 @@ class SearchFilters(BaseModel):
 class SearchRequest(BaseModel):
     query: str
     sites: list[SiteName] = Field(default_factory=lambda: ["musinsa", "29cm", "wconcept", "zigzag"])
-    limit_per_site: int = 20
-    sort: str = "relevance"
+    limit_per_site: int = 50
+    sort: str = "popular"
     filters: SearchFilters = Field(default_factory=SearchFilters)
     language: str = "ko"
     image_count_prefer: str = "many"

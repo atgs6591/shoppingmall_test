@@ -28,7 +28,7 @@
   <header>
     <input id="q" value="여성 봄 니트" />
     <input id="minPrice" class="price-input" type="number" min="0" step="1000" placeholder="최소금액" value="30000" />
-    <input id="maxPrice" class="price-input" type="number" min="0" step="1000" placeholder="최대금액" value="200000" />
+    <input id="maxPrice" class="price-input" type="number" min="0" step="1000" placeholder="최대금액" value="100000" />
     <button onclick="runSearch()">검색</button>
   </header>
   <div class="wrap">
@@ -60,6 +60,8 @@
       }
     }
 
+    const DEFAULT_COLORS = ['beige','ivory','gray','navy','red','yellow','pink','black'];
+
     async function runSearch(){
       const rawQuery = document.getElementById('q').value.trim() || '여성 봄 니트';
       const minPriceVal = Number(document.getElementById('minPrice').value || 0);
@@ -71,13 +73,15 @@
       async function doSearch(query){
         const body = {
           query,
-          sites: ['musinsa'],
-          limit_per_site: 40,
+          sites: ['musinsa', '29cm', 'wconcept', 'zigzag'],
+          sort: 'popular',
+          limit_per_site: 50,
           include_reviews: true,
           filters: {
             category: 'knitwear',
             season: 'spring',
-            price_range: usePrice ? [minPriceVal || 0, maxPriceVal || 9999999] : null,
+            color: DEFAULT_COLORS,
+            price_range: usePrice ? [minPriceVal || 0, maxPriceVal || 9999999] : [30000, 100000],
           }
         };
 
