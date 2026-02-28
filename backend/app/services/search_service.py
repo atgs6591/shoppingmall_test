@@ -13,7 +13,7 @@ from app.adapters.brandi_adapter import BrandiAdapter
 from app.adapters.hiver_adapter import HiverAdapter
 from app.adapters.ably_adapter import AblyAdapter
 from app.adapters.ssf_adapter import SsfAdapter
-from app.schemas import SearchRequest, SearchResponse, SiteResult
+from app.schemas import SearchRequest, SearchResponse, SiteResult, MoreRequest, MoreResponse
 
 
 def _normalize_keywords(query: str) -> list[str]:
@@ -66,4 +66,26 @@ class SearchService:
             results=site_results,
             pagination=pagination,
             generated_at=datetime.now(timezone.utc),
+        )
+
+    async def more(self, req: MoreRequest) -> MoreResponse:
+        if not req.cursor or req.cursor.lower() == "none":
+            return MoreResponse(site=req.site, items=[], next_cursor=None)
+
+        adapter = self._adapter_factory[req.site]()
+        page = await adapter.search(
+            query=req.query,
+            filters=req.filters.model_dump(),
+            page_cursor=req.cursor,
+            limit=req.limit_per_site,
+        )
+
+        dedup = OrderedDict()
+        for item in page.get("items", []):
+            dedup[item.product_url] = item
+
+        return MoreResponse(
+            site=req.site,
+            items=list(dedup.values()),
+            next_cursor=page.get("next_cursor"),
         )

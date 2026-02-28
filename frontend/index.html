@@ -34,10 +34,22 @@
   <div class="wrap">
     <div class="meta" id="meta">대기 중</div>
     <div class="grid" id="grid"></div>
+    <div style="margin-top:16px; text-align:center;">
+      <button id="moreBtn" onclick="loadMore()">더보기</button>
+    </div>
   </div>
   <script>
     const grid = document.getElementById('grid');
     const meta = document.getElementById('meta');
+    const moreBtn = document.getElementById('moreBtn');
+    const ACTIVE_SITES = ['musinsa', '29cm', 'zigzag'];
+
+    const state = {
+      query: '여성 봄 니트',
+      filters: {},
+      items: [],
+      nextMap: {}
+    };
 
     function money(v){ return typeof v === 'number' ? v.toLocaleString('ko-KR') + '원' : '-'; }
 
@@ -60,51 +72,93 @@
       }
     }
 
+    function updateMoreButton(){
+      const hasNext = Object.values(state.nextMap).some(v => !!v);
+      moreBtn.disabled = !hasNext;
+      moreBtn.style.opacity = hasNext ? '1' : '0.5';
+    }
+
     const DEFAULT_COLORS = ['beige','ivory','gray','navy','red','yellow','pink','black'];
 
-    async function runSearch(){
-      const rawQuery = document.getElementById('q').value.trim() || '여성 봄 니트';
+    function buildFilters(){
       const minPriceVal = Number(document.getElementById('minPrice').value || 0);
       const maxPriceVal = Number(document.getElementById('maxPrice').value || 0);
       const usePrice = minPriceVal > 0 || maxPriceVal > 0;
+      return {
+        category: 'knitwear',
+        season: 'spring',
+        color: DEFAULT_COLORS,
+        price_range: usePrice ? [minPriceVal || 0, maxPriceVal || 9999999] : [30000, 100000],
+      };
+    }
 
+    async function runSearch(){
+      state.query = document.getElementById('q').value.trim() || '여성 봄 니트';
+      state.filters = buildFilters();
       meta.textContent = '검색 중...';
 
-      async function doSearch(query){
-        const body = {
-          query,
-          sites: ['musinsa', '29cm', 'zigzag', 'brandi', 'hiver', 'ably', 'ssf'],
-          sort: 'popular',
-          limit_per_site: 50,
-          include_reviews: true,
-          filters: {
-            category: 'knitwear',
-            season: 'spring',
-            color: DEFAULT_COLORS,
-            price_range: usePrice ? [minPriceVal || 0, maxPriceVal || 9999999] : [30000, 100000],
-          }
-        };
+      const body = {
+        query: state.query,
+        sites: ACTIVE_SITES,
+        sort: 'popular',
+        limit_per_site: 50,
+        include_reviews: true,
+        filters: state.filters
+      };
 
-        const res = await fetch('/search', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body)
+      const res = await fetch('/search', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      const data = await res.json();
+
+      state.items = (data.results || []).flatMap(r => (r.items || []).map(it => ({...it, site: r.site})));
+      state.nextMap = {};
+      for (const s of ACTIVE_SITES) {
+        state.nextMap[s] = data.pagination?.[s]?.next || null;
+      }
+
+      meta.textContent = `결과 ${state.items.length}개 · 생성시각 ${data.generated_at}`;
+      render(state.items);
+      updateMoreButton();
+    }
+
+    async function loadMore(){
+      const tasks = ACTIVE_SITES
+        .filter(site => state.nextMap[site])
+        .map(async site => {
+          const res = await fetch('/more', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              site,
+              query: state.query,
+              cursor: String(state.nextMap[site]),
+              limit_per_site: 50,
+              filters: state.filters
+            })
+          });
+          return res.json();
         });
-        return res.json();
+
+      if (tasks.length === 0) return;
+
+      moreBtn.disabled = true;
+      const pages = await Promise.all(tasks);
+
+      for (const p of pages) {
+        const incoming = (p.items || []).map(it => ({...it, site: p.site}));
+        const urlSet = new Set(state.items.map(i => i.product_url));
+        for (const it of incoming) {
+          if (!urlSet.has(it.product_url)) state.items.push(it);
+        }
+        state.nextMap[p.site] = p.next_cursor || null;
       }
 
-      let data = await doSearch(rawQuery);
-      let items = (data.results || []).flatMap(r => (r.items || []).map(it => ({...it, site: r.site})));
-
-      if (items.length === 0 && rawQuery !== '여성 니트') {
-        data = await doSearch('여성 니트');
-        items = (data.results || []).flatMap(r => (r.items || []).map(it => ({...it, site: r.site})));
-        meta.textContent = `결과 ${items.length}개 · 생성시각 ${data.generated_at} · fallback 키워드: 여성 니트`;
-      } else {
-        meta.textContent = `결과 ${items.length}개 · 생성시각 ${data.generated_at}`;
-      }
-
-      render(items);
+      render(state.items);
+      meta.textContent = `결과 ${state.items.length}개 · 더보기 반영 완료`;
+      updateMoreButton();
     }
 
     runSearch();

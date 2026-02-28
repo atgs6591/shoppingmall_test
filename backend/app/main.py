@@ -4,7 +4,7 @@ from pathlib import Path
 from fastapi import FastAPI, Query
 from fastapi.responses import FileResponse
 
-from app.schemas import SearchRequest
+from app.schemas import SearchRequest, MoreRequest
 from app.services.search_service import SearchService
 
 app = FastAPI(title="fashion-finder", version="0.1.0")
@@ -35,10 +35,6 @@ async def product(url: str = Query(..., description="product url")):
     }
 
 
-@app.get("/more")
-async def more(site: str, cursor: str):
-    return {
-        "note": "MVP scaffold: cursor pagination endpoint.",
-        "site": site,
-        "cursor": cursor,
-    }
+@app.post("/more")
+async def more(req: MoreRequest):
+    return await service.more(req)

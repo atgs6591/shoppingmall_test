@@ -59,3 +59,17 @@ class SearchResponse(BaseModel):
     results: list[SiteResult]
     pagination: dict[str, dict[str, Any]] = Field(default_factory=dict)
     generated_at: datetime
+
+
+class MoreRequest(BaseModel):
+    site: SiteName
+    query: str
+    cursor: str
+    limit_per_site: int = 50
+    filters: SearchFilters = Field(default_factory=SearchFilters)
+
+
+class MoreResponse(BaseModel):
+    site: SiteName
+    items: list[ProductItem] = Field(default_factory=list)
+    next_cursor: str | None = None
