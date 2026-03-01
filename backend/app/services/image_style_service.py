@@ -154,12 +154,15 @@ def _infer_pattern(image: Image.Image) -> str:
     return "패턴"
 
 
-def infer_style_from_image(image_bytes: bytes, filename: str | None = None) -> dict:
+def infer_style_from_image(image_bytes: bytes, filename: str | None = None, gender_hint: str = "auto") -> dict:
     image = Image.open(BytesIO(image_bytes)).convert("RGB")
 
     color = _dominant_color_name(image)
     item = _infer_item_from_filename(filename or "")
-    gender = _infer_gender(filename or "")
+    if gender_hint in {"여자", "남자", "공용"}:
+        gender = gender_hint
+    else:
+        gender = _infer_gender(filename or "")
     pattern = _infer_pattern(image)
 
     query = f"{gender} {color} {pattern} {item}"

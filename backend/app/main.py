@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from fastapi import FastAPI, Query, UploadFile, File
+from fastapi import FastAPI, Query, UploadFile, File, Form
 from fastapi.responses import FileResponse
 
 from app.schemas import SearchRequest, MoreRequest
@@ -43,12 +43,12 @@ async def more(req: MoreRequest):
 
 
 @app.post("/image-search")
-async def image_search(image: UploadFile = File(...)):
+async def image_search(image: UploadFile = File(...), gender: str = Form("auto")):
     data = await image.read()
     if not data:
         return {"ok": False, "error": "empty file"}
 
-    inferred = infer_style_from_image(data, image.filename)
+    inferred = infer_style_from_image(data, image.filename, gender_hint=gender)
     req = SearchRequest(
         query=inferred["query"],
         sites=["musinsa", "29cm", "zigzag"],
