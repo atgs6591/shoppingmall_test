@@ -29,7 +29,6 @@ CATEGORY_SYNONYMS = {
     "스커트": "스커트",
     "후드": "후드",
 }
-DISLIKED_TERMS: set[str] = set()
 DISLIKED_PRODUCT_URLS: set[str] = set()
 LIKED_ITEMS: dict[str, dict] = {}
 
@@ -45,12 +44,8 @@ def _load_dislike_history() -> None:
             if row.get("action") != "dislike":
                 continue
             url = (row.get("product_url") or "").strip()
-            title = (row.get("title") or "").lower()
             if url:
                 DISLIKED_PRODUCT_URLS.add(url)
-            for token in ["니트", "가디건", "셔츠", "코트", "자켓", "청바지", "스커트", "원피스", "후드"]:
-                if token in title:
-                    DISLIKED_TERMS.add(token)
     except Exception:
         return
 
@@ -90,15 +85,12 @@ async def health() -> dict[str, str]:
 
 
 def _apply_dislike_filter(items: list[dict]) -> list[dict]:
-    if not DISLIKED_TERMS and not DISLIKED_PRODUCT_URLS:
+    if not DISLIKED_PRODUCT_URLS:
         return items
     out = []
     for it in items:
         product_url = (it.get('product_url') or '').strip()
         if product_url and product_url in DISLIKED_PRODUCT_URLS:
-            continue
-        text = f"{it.get('title', '')} {it.get('brand', '')}".lower()
-        if any(term in text for term in DISLIKED_TERMS):
             continue
         out.append(it)
     return out
@@ -156,12 +148,8 @@ async def image_feedback(
 ):
     ts = datetime.now(timezone.utc).isoformat()
     if action == "dislike":
-        text = f"{title} {product_url}".lower()
         if product_url:
             DISLIKED_PRODUCT_URLS.add(product_url.strip())
-        for token in ["니트", "가디건", "셔츠", "코트", "자켓", "청바지", "스커트", "원피스", "후드"]:
-            if token in text:
-                DISLIKED_TERMS.add(token)
         DISLIKE_HISTORY.parent.mkdir(parents=True, exist_ok=True)
         with DISLIKE_HISTORY.open("a", encoding="utf-8") as f:
             f.write(json.dumps({"ts": ts, "action": action, "title": title, "product_url": product_url}, ensure_ascii=False) + "\n")
@@ -187,7 +175,6 @@ async def image_feedback(
                 f.write(json.dumps({"ts": ts, "action": "unlike", "product_url": product_url}, ensure_ascii=False) + "\n")
     return {
         "ok": True,
-        "disliked_terms": sorted(DISLIKED_TERMS),
         "disliked_urls": len(DISLIKED_PRODUCT_URLS),
         "liked_count": len(LIKED_ITEMS),
     }
