@@ -98,6 +98,13 @@
       <div class="meta-sub" id="metaSub">업데이트 주기: 자동 1시간 + 수동 (업데이트 버튼)</div>
       <button class="refresh-btn" onclick="runSearch()">업데이트</button>
     </div>
+    <div class="meta" style="margin-top:-4px;">
+      <div class="meta-main">
+        <div class="meta-sub" id="imageMeta">사진으로 유사 스타일 찾기 (MVP)</div>
+        <input id="styleImage" type="file" accept="image/*" />
+      </div>
+      <button class="refresh-btn" onclick="runImageSearch()">사진 검색</button>
+    </div>
     <div class="grid" id="grid"></div>
     <div style="margin-top:16px; text-align:center;">
       <button id="moreBtn" onclick="loadMore()">더보기</button>
@@ -107,6 +114,8 @@
     const grid = document.getElementById('grid');
     const metaMain = document.getElementById('metaMain');
     const metaSub = document.getElementById('metaSub');
+    const imageMeta = document.getElementById('imageMeta');
+    const styleImageInput = document.getElementById('styleImage');
     const moreBtn = document.getElementById('moreBtn');
     const ACTIVE_SITES = ['musinsa', '29cm', 'zigzag'];
     const AUTO_REFRESH_MS = 60 * 60 * 1000;
@@ -172,6 +181,29 @@
       if (v === 'rating_desc') return '평점순';
       if (v === 'review_count_desc') return '리뷰 많은순';
       return '기본(인기)';
+    }
+
+    async function runImageSearch(){
+      const file = styleImageInput?.files?.[0];
+      if (!file) {
+        imageMeta.textContent = '이미지 파일을 먼저 선택해줘.';
+        return;
+      }
+
+      imageMeta.textContent = '사진 분석 중...';
+      const fd = new FormData();
+      fd.append('image', file);
+
+      const res = await fetch('/image-search', { method: 'POST', body: fd });
+      const data = await res.json();
+      if (!data.ok) {
+        imageMeta.textContent = '사진 분석 실패. 다른 이미지로 다시 시도해줘.';
+        return;
+      }
+
+      document.getElementById('q').value = data.query || '여자 니트';
+      imageMeta.textContent = `추론: ${data.query} (${data.note || ''})`;
+      await runSearch();
     }
 
     function startAutoRefresh(){
