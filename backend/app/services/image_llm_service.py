@@ -5,19 +5,24 @@ import json
 import os
 from typing import Any
 
+from dotenv import load_dotenv
 from openai import OpenAI
 
 
 PROMPT = """
 너는 패션 이미지 분석기다.
-입력 이미지를 보고 아래 JSON만 출력하라.
+입력 이미지를 보고 JSON 객체만 출력하라.
+
+규칙:
+- 키워드는 최대한 간결하게 (한 단어/짧은 구)
+- 과장 금지, 보이는 것만 추론
 
 필드:
 - gender: 여자 | 남자 | 공용
 - color: 한국어 단일 색상명 (예: 빨간색, 파란색, 블랙, 화이트, 베이지, 그레이)
 - pattern: 무지 | 가로 패턴 | 세로 패턴 | 체크 | 스트라이프 | 도트 | 기타
 - item: 니트 | 가디건 | 자켓 | 코트 | 셔츠 | 티셔츠 | 원피스 | 스커트 | 팬츠 | 후드 | 기타
-- style_tags: 한국어 짧은 태그 배열(최대 4개)
+- style_tags: 한국어 짧은 태그 배열(최대 3개, 각 태그 1~2단어)
 - confidence: 0~1 float
 
 반드시 JSON 객체만 반환.
@@ -25,6 +30,7 @@ PROMPT = """
 
 
 def infer_style_with_gpt(image_bytes: bytes, gender_hint: str = "auto") -> dict[str, Any]:
+    load_dotenv()
     api_key = os.getenv("OPENAI_API_KEY", "")
     if not api_key:
         return {"ok": False, "error": "OPENAI_API_KEY missing"}

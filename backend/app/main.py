@@ -54,8 +54,9 @@ async def image_search(image: UploadFile = File(...), gender: str = Form("auto")
         inferred = infer_style_from_image(data, image.filename, gender_hint=gender)
         inferred["note"] = f"{inferred.get('note','')} (GPT 미사용: {inferred.get('error','fallback')})"
 
+    primary_query = inferred["query"]
     req = SearchRequest(
-        query=inferred["query"],
+        query=primary_query,
         sites=["musinsa", "29cm", "zigzag"],
         sort="popular",
         limit_per_site=30,
@@ -68,6 +69,31 @@ async def image_search(image: UploadFile = File(...), gender: str = Form("auto")
             obj = it.model_dump()
             obj["site"] = r.site
             raw_items.append(obj)
+
+    # 결과가 너무 적으면 쿼리를 완화해서 재시도
+    if len(raw_items) < 8:
+        tags = inferred.get("tags", {})
+        relaxed_item = tags.get("item")
+        if relaxed_item in {None, "", "기타"}:
+            relaxed_item = "니트"
+        relaxed_query = f"{tags.get('gender','여자')} {tags.get('color','그레이')} {relaxed_item}".strip()
+
+        req2 = SearchRequest(
+            query=relaxed_query,
+            sites=["musinsa", "29cm", "zigzag"],
+            sort="popular",
+            limit_per_site=30,
+            include_reviews=True,
+        )
+        searched2 = await service.search(req2)
+        raw_items = []
+        for r in searched2.results:
+            for it in r.items:
+                obj = it.model_dump()
+                obj["site"] = r.site
+                raw_items.append(obj)
+        inferred["query"] = relaxed_query
+        inferred["note"] = f"{inferred.get('note', '')} (검색결과 부족으로 완화 쿼리 적용)"
 
     reranked = rerank_by_image_similarity(data, raw_items, top_k=60)
 
