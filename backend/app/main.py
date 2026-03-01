@@ -15,6 +15,20 @@ app = FastAPI(title="fashion-finder", version="0.1.0")
 service = SearchService()
 FRONTEND_INDEX = Path(__file__).resolve().parents[2] / "frontend" / "index.html"
 IMAGE_SEARCH_HISTORY = Path(__file__).resolve().parents[2] / "logs" / "image-search-history.jsonl"
+DISLIKE_HISTORY = Path(__file__).resolve().parents[2] / "logs" / "image-feedback-dislike.jsonl"
+CATEGORY_SYNONYMS = {
+    "상의": "니트",
+    "하의": "팬츠",
+    "니트": "니트",
+    "가디건": "가디건",
+    "청바지": "데님 팬츠",
+    "자켓": "자켓",
+    "코트": "코트",
+    "원피스": "원피스",
+    "스커트": "스커트",
+    "후드": "후드",
+}
+DISLIKED_TERMS: set[str] = set()
 
 
 @app.get("/")
@@ -25,6 +39,34 @@ async def index():
 @app.get("/health")
 async def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+def _apply_dislike_filter(items: list[dict]) -> list[dict]:
+    if not DISLIKED_TERMS:
+        return items
+    out = []
+    for it in items:
+        text = f"{it.get('title', '')} {it.get('brand', '')}".lower()
+        if any(term in text for term in DISLIKED_TERMS):
+            continue
+        out.append(it)
+    return out
+
+
+def _build_relaxed_queries(tags: dict, category: str) -> list[str]:
+    gender = tags.get("gender", "여자")
+    color = tags.get("color", "그레이")
+    pattern = tags.get("pattern", "무지")
+    item = tags.get("item", "니트")
+    if category and category != "auto":
+        item = CATEGORY_SYNONYMS.get(category, item)
+
+    return [
+        f"{gender} {color} {pattern} {item}".strip(),
+        f"{gender} {color} {item}".strip(),
+        f"{color} {item}".strip(),
+        f"{item}".strip(),
+    ]
 
 
 @app.post("/search")
@@ -45,6 +87,19 @@ async def more(req: MoreRequest):
     return await service.more(req)
 
 
+@app.post("/image-feedback")
+async def image_feedback(action: str = Form(...), product_url: str = Form(""), title: str = Form("")):
+    if action == "dislike":
+        text = f"{title} {product_url}".lower()
+        for token in ["니트", "가디건", "셔츠", "코트", "자켓", "청바지", "스커트", "원피스", "후드"]:
+            if token in text:
+                DISLIKED_TERMS.add(token)
+        DISLIKE_HISTORY.parent.mkdir(parents=True, exist_ok=True)
+        with DISLIKE_HISTORY.open("a", encoding="utf-8") as f:
+            f.write(json.dumps({"ts": datetime.now(timezone.utc).isoformat(), "action": action, "title": title, "product_url": product_url}, ensure_ascii=False) + "\n")
+    return {"ok": True, "disliked_terms": sorted(DISLIKED_TERMS)}
+
+
 @app.post("/image-search")
 async def image_search(
     image: UploadFile = File(...),
@@ -61,52 +116,40 @@ async def image_search(
 
     tags = inferred.get("tags", {})
     if category and category != "auto":
-        tags["item"] = category
+        mapped = CATEGORY_SYNONYMS.get(category, category)
+        tags["item"] = mapped
         inferred["tags"] = tags
-        inferred["query"] = f"{tags.get('gender','여자')} {tags.get('color','그레이')} {tags.get('pattern','무지')} {category}".strip()
 
-    primary_query = inferred["query"]
-    req = SearchRequest(
-        query=primary_query,
-        sites=["musinsa", "29cm", "zigzag"],
-        sort="popular",
-        limit_per_site=30,
-        include_reviews=True,
-    )
-    searched = await service.search(req)
-    raw_items = []
-    for r in searched.results:
-        for it in r.items:
-            obj = it.model_dump()
-            obj["site"] = r.site
-            raw_items.append(obj)
-
-    # 결과가 너무 적으면 쿼리를 완화해서 재시도
-    if len(raw_items) < 8:
-        tags = inferred.get("tags", {})
-        relaxed_item = tags.get("item")
-        if relaxed_item in {None, "", "기타"}:
-            relaxed_item = "니트"
-        relaxed_query = f"{tags.get('gender','여자')} {tags.get('color','그레이')} {relaxed_item}".strip()
-
-        req2 = SearchRequest(
-            query=relaxed_query,
+    raw_items: list[dict] = []
+    chosen_query = None
+    for q in _build_relaxed_queries(tags, category):
+        req = SearchRequest(
+            query=q,
             sites=["musinsa", "29cm", "zigzag"],
             sort="popular",
             limit_per_site=30,
             include_reviews=True,
         )
-        searched2 = await service.search(req2)
+        searched = await service.search(req)
         raw_items = []
-        for r in searched2.results:
+        for r in searched.results:
             for it in r.items:
                 obj = it.model_dump()
                 obj["site"] = r.site
                 raw_items.append(obj)
-        inferred["query"] = relaxed_query
-        inferred["note"] = f"{inferred.get('note', '')} (검색결과 부족으로 완화 쿼리 적용)"
+        if len(raw_items) >= 8:
+            chosen_query = q
+            break
+
+    if not chosen_query:
+        chosen_query = _build_relaxed_queries(tags, category)[-1]
+
+    inferred["query"] = chosen_query
+    if chosen_query != _build_relaxed_queries(tags, category)[0]:
+        inferred["note"] = f"{inferred.get('note', '')} (검색결과 부족으로 단계적 완화 쿼리 적용)"
 
     reranked = rerank_by_image_similarity(data, raw_items, top_k=60)
+    reranked = _apply_dislike_filter(reranked)
 
     # 로컬 히스토리 저장(사용자에게는 미노출)
     IMAGE_SEARCH_HISTORY.parent.mkdir(parents=True, exist_ok=True)

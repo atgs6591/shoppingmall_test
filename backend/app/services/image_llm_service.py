@@ -42,37 +42,45 @@ def infer_style_with_gpt(image_bytes: bytes, gender_hint: str = "auto") -> dict[
     if gender_hint in {"여자", "남자", "공용"}:
         hint = f"성별 힌트: {gender_hint}. 가능한 한 이 값을 우선 반영하라."
 
-    resp = client.responses.create(
-        model="gpt-5.1",
-        input=[
-            {
-                "role": "user",
-                "content": [
-                    {"type": "input_text", "text": PROMPT + "\n" + hint},
-                    {"type": "input_image", "image_url": f"data:image/jpeg;base64,{b64}"},
-                ],
-            }
-        ],
-        temperature=0,
-    )
+    def _ask(extra_rule: str = "") -> dict[str, Any]:
+        resp = client.responses.create(
+            model="gpt-5.1",
+            input=[
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "input_text", "text": PROMPT + "\n" + hint + "\n" + extra_rule},
+                        {"type": "input_image", "image_url": f"data:image/jpeg;base64,{b64}"},
+                    ],
+                }
+            ],
+            temperature=0,
+        )
 
-    text = getattr(resp, "output_text", "") or ""
-    text = text.strip()
-
-    if text.startswith("```"):
-        text = text.strip("`")
-        if text.startswith("json"):
-            text = text[4:].strip()
+        text = getattr(resp, "output_text", "") or ""
+        text = text.strip()
+        if text.startswith("```"):
+            text = text.strip("`")
+            if text.startswith("json"):
+                text = text[4:].strip()
+        return json.loads(text)
 
     try:
-        data = json.loads(text)
-    except Exception:
-        return {"ok": False, "error": "invalid_json", "raw": text[:500]}
+        data = _ask()
+    except Exception as e:
+        return {"ok": False, "error": f"invalid_json: {e}"}
+
+    item = data.get("item") or "니트"
+    if item == "기타":
+        try:
+            data = _ask("item은 기타를 쓰지 말고, 가장 가까운 카테고리 하나를 반드시 선택하라.")
+            item = data.get("item") or "니트"
+        except Exception:
+            item = "니트"
 
     gender = data.get("gender") or "여자"
     color = data.get("color") or "그레이"
     pattern = data.get("pattern") or "무지"
-    item = data.get("item") or "니트"
     tags = data.get("style_tags") or []
     confidence = data.get("confidence")
 
