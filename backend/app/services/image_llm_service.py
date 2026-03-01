@@ -22,7 +22,7 @@ PROMPT = """
 - color: 한국어 단일 색상명 (예: 빨간색, 파란색, 블랙, 화이트, 베이지, 그레이)
 - pattern: 무지 | 가로 패턴 | 세로 패턴 | 체크 | 스트라이프 | 도트 | 기타
 - item: 니트 | 가디건 | 자켓 | 코트 | 셔츠 | 티셔츠 | 원피스 | 스커트 | 팬츠 | 후드 | 기타
-- style_tags: 한국어 짧은 태그 배열(최대 3개, 각 태그 1~2단어)
+- style_tags: 한국어 짧은 태그 배열(최대 2개, 각 태그 1~2단어)
 - confidence: 0~1 float
 
 반드시 JSON 객체만 반환.
@@ -43,7 +43,7 @@ def infer_style_with_gpt(image_bytes: bytes, gender_hint: str = "auto") -> dict[
         hint = f"성별 힌트: {gender_hint}. 가능한 한 이 값을 우선 반영하라."
 
     resp = client.responses.create(
-        model="gpt-4.1-mini",
+        model="gpt-4.1",
         input=[
             {
                 "role": "user",

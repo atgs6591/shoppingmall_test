@@ -100,13 +100,27 @@
     </div>
     <div class="meta" style="margin-top:-4px;">
       <div class="meta-main">
-        <div class="meta-sub" id="imageMeta">사진으로 유사 스타일 찾기 (MVP)</div>
+        <div class="meta-sub" id="imageMeta">사진으로 유사 스타일 찾기 (GPT 정확 모드)</div>
+        <div class="meta-sub" style="margin-top:4px;">사용법: ①성별/카테고리 선택(선택) ②사진 업로드 ③사진 검색 클릭</div>
         <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:6px;">
-          <select id="imageGender" style="max-width:180px;">
-            <option value="auto" selected>성별 자동 추론</option>
+          <select id="imageGender" style="max-width:170px;">
+            <option value="auto" selected>성별 자동</option>
             <option value="여자">여자</option>
             <option value="남자">남자</option>
             <option value="공용">공용</option>
+          </select>
+          <select id="imageCategory" style="max-width:170px;">
+            <option value="auto" selected>카테고리 자동</option>
+            <option value="상의">상의</option>
+            <option value="하의">하의</option>
+            <option value="니트">니트</option>
+            <option value="가디건">가디건</option>
+            <option value="청바지">청바지</option>
+            <option value="자켓">자켓</option>
+            <option value="코트">코트</option>
+            <option value="원피스">원피스</option>
+            <option value="스커트">스커트</option>
+            <option value="후드">후드</option>
           </select>
           <input id="styleImage" type="file" accept="image/*" style="min-width:220px; flex:1;" />
         </div>
@@ -125,6 +139,7 @@
     const imageMeta = document.getElementById('imageMeta');
     const styleImageInput = document.getElementById('styleImage');
     const imageGender = document.getElementById('imageGender');
+    const imageCategory = document.getElementById('imageCategory');
     const moreBtn = document.getElementById('moreBtn');
     const ACTIVE_SITES = ['musinsa', '29cm', 'zigzag'];
     const AUTO_REFRESH_MS = 60 * 60 * 1000;
@@ -204,11 +219,12 @@
       const fd = new FormData();
       fd.append('image', file);
       fd.append('gender', imageGender?.value || 'auto');
+      fd.append('category', imageCategory?.value || 'auto');
 
       const res = await fetch('/image-search', { method: 'POST', body: fd });
       const data = await res.json();
       if (!data.ok) {
-        imageMeta.textContent = '사진 분석 실패. 다른 이미지로 다시 시도해줘.';
+        imageMeta.textContent = `사진 분석 실패: ${data.error || 'unknown'}`;
         return;
       }
 
