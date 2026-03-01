@@ -15,6 +15,7 @@ from app.adapters.hiver_adapter import HiverAdapter
 from app.adapters.ably_adapter import AblyAdapter
 from app.adapters.ssf_adapter import SsfAdapter
 from app.adapters.lotteon_adapter import LotteOnAdapter
+from app.adapters.elevenst_adapter import ElevenStAdapter
 from app.schemas import SearchRequest, SearchResponse, SiteResult, MoreRequest, MoreResponse
 
 
@@ -34,6 +35,7 @@ class SearchService:
             "ably": lambda: AblyAdapter(),
             "ssf": lambda: SsfAdapter(),
             "lotteon": lambda: LotteOnAdapter(),
+            "11st": lambda: ElevenStAdapter(),
         }
 
     async def search(self, req: SearchRequest) -> SearchResponse:
