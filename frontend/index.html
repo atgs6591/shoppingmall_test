@@ -161,6 +161,7 @@
             <div class="price">${money(it.price)}</div>
             <div class="sub">평점 ${it.rating ?? '-'} · 리뷰 ${it.review_count ?? '-'}</div>
             <div class="review">${(it.review_summary || []).slice(0,2).join(' / ')}</div>
+            ${typeof it.similarity === 'number' ? `<div class="sub">유사도 ${(it.similarity * 100).toFixed(1)}%</div>` : ''}
             <a href="${it.product_url}" target="_blank" rel="noreferrer">원문 상품 보기</a>
           </div>`;
         grid.appendChild(card);
@@ -203,7 +204,15 @@
 
       document.getElementById('q').value = data.query || '여자 니트';
       imageMeta.textContent = `추론: ${data.query} (${data.note || ''})`;
-      await runSearch();
+
+      state.query = data.query || state.query;
+      state.items = data.items || [];
+      state.nextMap = {};
+      state.generatedAt = new Date().toISOString();
+      render(state.items);
+      updateMoreButton();
+      metaMain.textContent = `이미지 유사 검색 결과 ${state.items.length}개 · 생성시각(KST) ${formatKST(state.generatedAt)}`;
+      metaSub.textContent = `정렬: 이미지 유사도 · 업데이트 주기: 자동 1시간 + 수동 (업데이트 버튼)`;
     }
 
     function startAutoRefresh(){
