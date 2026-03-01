@@ -203,7 +203,8 @@
       }
 
       document.getElementById('q').value = data.query || '여자 니트';
-      imageMeta.textContent = `추론: ${data.query} (${data.note || ''})`;
+      const t = data.tags || {};
+      imageMeta.textContent = `추론: ${data.query} · 성별:${t.gender || '-'} / 색:${t.color || '-'} / 무늬:${t.pattern || '-'} / 종류:${t.item || '-'} (${data.note || ''})`;
 
       state.query = data.query || state.query;
       state.items = data.items || [];
