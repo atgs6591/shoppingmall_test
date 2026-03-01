@@ -43,7 +43,7 @@ def infer_style_with_gpt(image_bytes: bytes, gender_hint: str = "auto") -> dict[
         hint = f"성별 힌트: {gender_hint}. 가능한 한 이 값을 우선 반영하라."
 
     resp = client.responses.create(
-        model="gpt-4.1",
+        model="gpt-5.1",
         input=[
             {
                 "role": "user",
