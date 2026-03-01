@@ -100,7 +100,9 @@
       <div class="meta-main" id="metaMain">대기 중</div>
       <div class="meta-sub" id="metaSub">업데이트 주기: 자동 1시간 + 수동 (업데이트 버튼)</div>
       <div class="hint-box" id="searchHint">팁: 사진 검색 후 위 검색어를 상황에 맞게 한두 단어 수정하면 결과가 더 정확해져요.</div>
+      <div class="meta-sub" style="width:100%;">안내: <b>좋아요</b>는 저장되어 "좋아요 모아보기"에서 다시 볼 수 있고, <b>아님</b>은 이후 모든 검색 결과에서 숨겨져요.</div>
       <button class="refresh-btn" onclick="runSearch()">업데이트</button>
+      <button class="refresh-btn" onclick="showLikedItems()">좋아요 모아보기</button>
     </div>
     <div class="meta" style="margin-top:-4px;">
       <div class="meta-main">
@@ -192,7 +194,7 @@
             <div class="review">${(it.review_summary || []).slice(0,2).join(' / ')}</div>
             ${typeof it.similarity === 'number' ? `<div class="sub">유사도 ${(it.similarity * 100).toFixed(1)}%</div>` : ''}
             <a href="${it.product_url}" target="_blank" rel="noreferrer">원문 상품 보기</a>
-            <div class="feedback-row"><button class="mini-btn" onclick="sendImageFeedback('like', '${(it.product_url||'').replace(/'/g,"&#39;")}', '${(it.title||'').replace(/'/g,"&#39;")}')">👍 유사해요</button><button class="mini-btn" onclick="sendImageFeedback('dislike', '${(it.product_url||'').replace(/'/g,"&#39;")}', '${(it.title||'').replace(/'/g,"&#39;")}')">🚫 아님</button></div>
+            <div class="feedback-row"><button class="mini-btn" onclick="sendImageFeedback('like', '${(it.product_url||'').replace(/'/g,"&#39;")}', '${(it.title||'').replace(/'/g,"&#39;")}', '${(it.brand||'').replace(/'/g,"&#39;")}', '${String(it.price ?? '').replace(/'/g,"&#39;")}', '${(it.thumbnail||'').replace(/'/g,"&#39;")}')">👍 좋아요</button><button class="mini-btn" onclick="sendImageFeedback('dislike', '${(it.product_url||'').replace(/'/g,"&#39;")}', '${(it.title||'').replace(/'/g,"&#39;")}', '${(it.brand||'').replace(/'/g,"&#39;")}', '${String(it.price ?? '').replace(/'/g,"&#39;")}', '${(it.thumbnail||'').replace(/'/g,"&#39;")}')">🚫 아님</button></div>
           </div>`;
         grid.appendChild(card);
       }
@@ -214,15 +216,43 @@
       return '기본(인기)';
     }
 
-    async function sendImageFeedback(action, productUrl, title){
+    async function sendImageFeedback(action, productUrl, title, brand, price, thumbnail){
       const fd = new FormData();
       fd.append('action', action);
       fd.append('product_url', productUrl || '');
       fd.append('title', title || '');
+      fd.append('brand', brand || '');
+      fd.append('price', price || '');
+      fd.append('thumbnail', thumbnail || '');
       await fetch('/image-feedback', { method:'POST', body: fd });
       if (action === 'dislike') {
-        imageMeta.textContent = '피드백 반영됨: 비선호 항목을 다음 이미지 검색 결과에서 제외할게.';
+        imageMeta.textContent = '피드백 반영됨: 이 상품은 다음부터 모든 검색 결과에서 숨겨져요.';
+      } else if (action === 'like') {
+        imageMeta.textContent = '좋아요 저장 완료: 상단 "좋아요 모아보기"에서 볼 수 있어요.';
       }
+    }
+
+    async function showLikedItems(){
+      const res = await fetch('/liked');
+      const data = await res.json();
+      if (!data.ok) return;
+      state.items = (data.items || []).map(it => ({
+        site: '좋아요',
+        brand: it.brand || '-',
+        title: it.title || '-',
+        price: Number(it.price || 0) || null,
+        product_url: it.product_url,
+        thumbnail: it.thumbnail || '',
+        rating: null,
+        review_count: null,
+        review_summary: [],
+      }));
+      state.nextMap = {};
+      render(state.items);
+      metaMain.textContent = `좋아요 저장 상품 ${state.items.length}개`;
+      metaSub.textContent = '좋아요 모아보기 화면';
+      moreBtn.disabled = true;
+      moreBtn.style.opacity = '0.5';
     }
 
     async function runImageSearch(){

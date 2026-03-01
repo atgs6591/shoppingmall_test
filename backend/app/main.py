@@ -16,6 +16,7 @@ service = SearchService()
 FRONTEND_INDEX = Path(__file__).resolve().parents[2] / "frontend" / "index.html"
 IMAGE_SEARCH_HISTORY = Path(__file__).resolve().parents[2] / "logs" / "image-search-history.jsonl"
 DISLIKE_HISTORY = Path(__file__).resolve().parents[2] / "logs" / "image-feedback-dislike.jsonl"
+LIKE_HISTORY = Path(__file__).resolve().parents[2] / "logs" / "image-feedback-like.jsonl"
 CATEGORY_SYNONYMS = {
     "상의": "니트",
     "하의": "팬츠",
@@ -30,6 +31,7 @@ CATEGORY_SYNONYMS = {
 }
 DISLIKED_TERMS: set[str] = set()
 DISLIKED_PRODUCT_URLS: set[str] = set()
+LIKED_ITEMS: dict[str, dict] = {}
 
 
 def _load_dislike_history() -> None:
@@ -53,7 +55,25 @@ def _load_dislike_history() -> None:
         return
 
 
+def _load_like_history() -> None:
+    if not LIKE_HISTORY.exists():
+        return
+    try:
+        for line in LIKE_HISTORY.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            row = json.loads(line)
+            if row.get("action") != "like":
+                continue
+            url = (row.get("product_url") or "").strip()
+            if url:
+                LIKED_ITEMS[url] = row
+    except Exception:
+        return
+
+
 _load_dislike_history()
+_load_like_history()
 
 
 @app.get("/")
@@ -123,7 +143,15 @@ async def more(req: MoreRequest):
 
 
 @app.post("/image-feedback")
-async def image_feedback(action: str = Form(...), product_url: str = Form(""), title: str = Form("")):
+async def image_feedback(
+    action: str = Form(...),
+    product_url: str = Form(""),
+    title: str = Form(""),
+    brand: str = Form(""),
+    price: str = Form(""),
+    thumbnail: str = Form(""),
+):
+    ts = datetime.now(timezone.utc).isoformat()
     if action == "dislike":
         text = f"{title} {product_url}".lower()
         if product_url:
@@ -133,8 +161,34 @@ async def image_feedback(action: str = Form(...), product_url: str = Form(""), t
                 DISLIKED_TERMS.add(token)
         DISLIKE_HISTORY.parent.mkdir(parents=True, exist_ok=True)
         with DISLIKE_HISTORY.open("a", encoding="utf-8") as f:
-            f.write(json.dumps({"ts": datetime.now(timezone.utc).isoformat(), "action": action, "title": title, "product_url": product_url}, ensure_ascii=False) + "\n")
-    return {"ok": True, "disliked_terms": sorted(DISLIKED_TERMS), "disliked_urls": len(DISLIKED_PRODUCT_URLS)}
+            f.write(json.dumps({"ts": ts, "action": action, "title": title, "product_url": product_url}, ensure_ascii=False) + "\n")
+    elif action == "like":
+        if product_url:
+            LIKED_ITEMS[product_url] = {
+                "ts": ts,
+                "action": "like",
+                "title": title,
+                "product_url": product_url,
+                "brand": brand,
+                "price": price,
+                "thumbnail": thumbnail,
+            }
+            LIKE_HISTORY.parent.mkdir(parents=True, exist_ok=True)
+            with LIKE_HISTORY.open("a", encoding="utf-8") as f:
+                f.write(json.dumps(LIKED_ITEMS[product_url], ensure_ascii=False) + "\n")
+    return {
+        "ok": True,
+        "disliked_terms": sorted(DISLIKED_TERMS),
+        "disliked_urls": len(DISLIKED_PRODUCT_URLS),
+        "liked_count": len(LIKED_ITEMS),
+    }
+
+
+@app.get("/liked")
+async def liked_items():
+    items = list(LIKED_ITEMS.values())
+    items.sort(key=lambda x: x.get("ts", ""), reverse=True)
+    return {"ok": True, "items": items}
 
 
 @app.post("/image-search")
