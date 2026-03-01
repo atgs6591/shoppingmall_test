@@ -63,11 +63,14 @@ def _load_like_history() -> None:
             if not line.strip():
                 continue
             row = json.loads(line)
-            if row.get("action") != "like":
-                continue
+            action = row.get("action")
             url = (row.get("product_url") or "").strip()
-            if url:
+            if not url:
+                continue
+            if action == "like":
                 LIKED_ITEMS[url] = row
+            elif action == "unlike":
+                LIKED_ITEMS.pop(url, None)
     except Exception:
         return
 
@@ -176,6 +179,12 @@ async def image_feedback(
             LIKE_HISTORY.parent.mkdir(parents=True, exist_ok=True)
             with LIKE_HISTORY.open("a", encoding="utf-8") as f:
                 f.write(json.dumps(LIKED_ITEMS[product_url], ensure_ascii=False) + "\n")
+    elif action == "unlike":
+        if product_url:
+            LIKED_ITEMS.pop(product_url, None)
+            LIKE_HISTORY.parent.mkdir(parents=True, exist_ok=True)
+            with LIKE_HISTORY.open("a", encoding="utf-8") as f:
+                f.write(json.dumps({"ts": ts, "action": "unlike", "product_url": product_url}, ensure_ascii=False) + "\n")
     return {
         "ok": True,
         "disliked_terms": sorted(DISLIKED_TERMS),

@@ -194,7 +194,7 @@
             <div class="review">${(it.review_summary || []).slice(0,2).join(' / ')}</div>
             ${typeof it.similarity === 'number' ? `<div class="sub">유사도 ${(it.similarity * 100).toFixed(1)}%</div>` : ''}
             <a href="${it.product_url}" target="_blank" rel="noreferrer">원문 상품 보기</a>
-            <div class="feedback-row"><button class="mini-btn" onclick="sendImageFeedback('like', '${(it.product_url||'').replace(/'/g,"&#39;")}', '${(it.title||'').replace(/'/g,"&#39;")}', '${(it.brand||'').replace(/'/g,"&#39;")}', '${String(it.price ?? '').replace(/'/g,"&#39;")}', '${(it.thumbnail||'').replace(/'/g,"&#39;")}')">👍 좋아요</button><button class="mini-btn" onclick="sendImageFeedback('dislike', '${(it.product_url||'').replace(/'/g,"&#39;")}', '${(it.title||'').replace(/'/g,"&#39;")}', '${(it.brand||'').replace(/'/g,"&#39;")}', '${String(it.price ?? '').replace(/'/g,"&#39;")}', '${(it.thumbnail||'').replace(/'/g,"&#39;")}')">🚫 아님</button></div>
+            <div class="feedback-row"><button class="mini-btn" onclick="sendImageFeedback('like', '${(it.product_url||'').replace(/'/g,"&#39;")}', '${(it.title||'').replace(/'/g,"&#39;")}', '${(it.brand||'').replace(/'/g,"&#39;")}', '${String(it.price ?? '').replace(/'/g,"&#39;")}', '${(it.thumbnail||'').replace(/'/g,"&#39;")}')">👍 좋아요</button><button class="mini-btn" onclick="sendImageFeedback('unlike', '${(it.product_url||'').replace(/'/g,"&#39;")}', '${(it.title||'').replace(/'/g,"&#39;")}', '${(it.brand||'').replace(/'/g,"&#39;")}', '${String(it.price ?? '').replace(/'/g,"&#39;")}', '${(it.thumbnail||'').replace(/'/g,"&#39;")}')">↩ 좋아요 취소</button><button class="mini-btn" onclick="sendImageFeedback('dislike', '${(it.product_url||'').replace(/'/g,"&#39;")}', '${(it.title||'').replace(/'/g,"&#39;")}', '${(it.brand||'').replace(/'/g,"&#39;")}', '${String(it.price ?? '').replace(/'/g,"&#39;")}', '${(it.thumbnail||'').replace(/'/g,"&#39;")}')">🚫 아님</button></div>
           </div>`;
         grid.appendChild(card);
       }
@@ -226,9 +226,11 @@
       fd.append('thumbnail', thumbnail || '');
       await fetch('/image-feedback', { method:'POST', body: fd });
       if (action === 'dislike') {
-        imageMeta.textContent = '피드백 반영됨: 이 상품은 다음부터 모든 검색 결과에서 숨겨져요.';
+        imageMeta.textContent = '이제부터 해당상품은 숨김처리됩니다~';
       } else if (action === 'like') {
-        imageMeta.textContent = '좋아요 저장 완료: 상단 "좋아요 모아보기"에서 볼 수 있어요.';
+        imageMeta.textContent = '좋아요 리스트에 저장되었습니다~';
+      } else if (action === 'unlike') {
+        imageMeta.textContent = '좋아요가 취소되었습니다~';
       }
     }
 
