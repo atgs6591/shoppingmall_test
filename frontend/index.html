@@ -214,7 +214,9 @@
 
       document.getElementById('q').value = data.query || '여자 니트';
       const t = data.tags || {};
-      imageMeta.textContent = `추론: ${data.query} · 성별:${t.gender || '-'} / 색:${t.color || '-'} / 무늬:${t.pattern || '-'} / 종류:${t.item || '-'} (${data.note || ''})`;
+      const tagText = Array.isArray(t.style_tags) && t.style_tags.length ? ` / 태그:${t.style_tags.join(', ')}` : '';
+      const confText = (typeof t.confidence === 'number') ? ` / 신뢰도:${(t.confidence * 100).toFixed(0)}%` : '';
+      imageMeta.textContent = `추론: ${data.query} · 성별:${t.gender || '-'} / 색:${t.color || '-'} / 무늬:${t.pattern || '-'} / 종류:${t.item || '-'}${tagText}${confText} (${data.note || ''})`;
 
       state.query = data.query || state.query;
       state.items = data.items || [];

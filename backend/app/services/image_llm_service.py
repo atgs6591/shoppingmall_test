@@ -1,0 +1,87 @@
+from __future__ import annotations
+
+import base64
+import json
+import os
+from typing import Any
+
+from openai import OpenAI
+
+
+PROMPT = """
+너는 패션 이미지 분석기다.
+입력 이미지를 보고 아래 JSON만 출력하라.
+
+필드:
+- gender: 여자 | 남자 | 공용
+- color: 한국어 단일 색상명 (예: 빨간색, 파란색, 블랙, 화이트, 베이지, 그레이)
+- pattern: 무지 | 가로 패턴 | 세로 패턴 | 체크 | 스트라이프 | 도트 | 기타
+- item: 니트 | 가디건 | 자켓 | 코트 | 셔츠 | 티셔츠 | 원피스 | 스커트 | 팬츠 | 후드 | 기타
+- style_tags: 한국어 짧은 태그 배열(최대 4개)
+- confidence: 0~1 float
+
+반드시 JSON 객체만 반환.
+""".strip()
+
+
+def infer_style_with_gpt(image_bytes: bytes, gender_hint: str = "auto") -> dict[str, Any]:
+    api_key = os.getenv("OPENAI_API_KEY", "")
+    if not api_key:
+        return {"ok": False, "error": "OPENAI_API_KEY missing"}
+
+    client = OpenAI(api_key=api_key)
+    b64 = base64.b64encode(image_bytes).decode("utf-8")
+
+    hint = ""
+    if gender_hint in {"여자", "남자", "공용"}:
+        hint = f"성별 힌트: {gender_hint}. 가능한 한 이 값을 우선 반영하라."
+
+    resp = client.responses.create(
+        model="gpt-4.1-mini",
+        input=[
+            {
+                "role": "user",
+                "content": [
+                    {"type": "input_text", "text": PROMPT + "\n" + hint},
+                    {"type": "input_image", "image_url": f"data:image/jpeg;base64,{b64}"},
+                ],
+            }
+        ],
+        temperature=0,
+    )
+
+    text = getattr(resp, "output_text", "") or ""
+    text = text.strip()
+
+    if text.startswith("```"):
+        text = text.strip("`")
+        if text.startswith("json"):
+            text = text[4:].strip()
+
+    try:
+        data = json.loads(text)
+    except Exception:
+        return {"ok": False, "error": "invalid_json", "raw": text[:500]}
+
+    gender = data.get("gender") or "여자"
+    color = data.get("color") or "그레이"
+    pattern = data.get("pattern") or "무지"
+    item = data.get("item") or "니트"
+    tags = data.get("style_tags") or []
+    confidence = data.get("confidence")
+
+    query = f"{gender} {color} {pattern} {item}"
+
+    return {
+        "ok": True,
+        "query": query,
+        "tags": {
+            "gender": gender,
+            "color": color,
+            "pattern": pattern,
+            "item": item,
+            "style_tags": tags,
+            "confidence": confidence,
+        },
+        "note": "GPT 비전 모델 기반 키워드 추론 결과",
+    }

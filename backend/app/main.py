@@ -7,6 +7,7 @@ from fastapi.responses import FileResponse
 from app.schemas import SearchRequest, MoreRequest
 from app.services.search_service import SearchService
 from app.services.image_style_service import infer_style_from_image
+from app.services.image_llm_service import infer_style_with_gpt
 from app.services.image_similarity_service import rerank_by_image_similarity
 
 app = FastAPI(title="fashion-finder", version="0.1.0")
@@ -48,7 +49,11 @@ async def image_search(image: UploadFile = File(...), gender: str = Form("auto")
     if not data:
         return {"ok": False, "error": "empty file"}
 
-    inferred = infer_style_from_image(data, image.filename, gender_hint=gender)
+    inferred = infer_style_with_gpt(data, gender_hint=gender)
+    if not inferred.get("ok"):
+        inferred = infer_style_from_image(data, image.filename, gender_hint=gender)
+        inferred["note"] = f"{inferred.get('note','')} (GPT 미사용: {inferred.get('error','fallback')})"
+
     req = SearchRequest(
         query=inferred["query"],
         sites=["musinsa", "29cm", "zigzag"],
@@ -70,6 +75,6 @@ async def image_search(image: UploadFile = File(...), gender: str = Form("auto")
         "ok": True,
         "query": inferred["query"],
         "tags": inferred.get("tags", {}),
-        "note": "이미지 유사도(색 히스토그램 기반)로 재정렬한 결과입니다.",
+        "note": f"{inferred.get('note', '')} · 이미지 유사도 재정렬 적용",
         "items": reranked,
     }
